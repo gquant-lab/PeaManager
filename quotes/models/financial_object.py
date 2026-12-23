@@ -26,14 +26,16 @@ class FinancialObject(models.Model):
 
     def get_latest_available_nav(self):
         """
-        Queries FinancialData table to see until when data has been populated.
+        Date of the most recent stored price (NAV rows only, not dividends or splits).
         """
         from .financial_data import FinancialData
-        
-        if (FinancialData.objects.filter(id_object=self.id).exists()):
-            return FinancialData.objects.filter(id_object=self.id).order_by("-date").first().date
-        else:
-            return None
+        from quotes.market_data_types import TimeSeriesField
+
+        return (FinancialData.objects
+                .filter(id_object=self.id, field=TimeSeriesField.NAV)
+                .order_by("-date")
+                .values_list("date", flat=True)
+                .first())
 
     def get_price_return(self, start_date: date, end_date: date | None = None) -> float | None:
         """
