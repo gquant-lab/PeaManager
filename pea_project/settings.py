@@ -184,5 +184,9 @@ LOGGING = {
             'handlers': ['console'],
             'level': 'INFO',
         },
+        'quotes.services': {
+            'handlers': ['console'],
+            'level': 'INFO',
+        },
     },
 }
