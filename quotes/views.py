@@ -83,7 +83,7 @@ def portfolio(request, pk):
         ptf.get_TS()
 
     # Portfolio Value
-    ptf_value = ptf.ts_val[latest_date]
+    ptf_value = ptf.ts_val[ptf.ts_val.index <= latest_date].iloc[-1]
     
     # Portfolio PnL
     pnl = ptf_value - np.dot(inventory.nbs, inventory.prus)
