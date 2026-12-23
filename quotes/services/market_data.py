@@ -2,8 +2,13 @@
 Keeps market data (prices, dividends) in the database up to date.
 """
 import logging
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
+
+# Each refresh re-reads this many days before the last stored price, to pick up
+# data Yahoo adds or corrects after the fact (late dividends, missing days...).
+LOOKBACK_DAYS = 30
 
 
 def refresh_instrument(fin_obj):
@@ -20,8 +25,9 @@ def refresh_instrument(fin_obj):
         logger.info(f"Fetching historical data for {fin_obj.ticker}")
         result = manager.fetch_historical_data(fin_obj.ticker)
     else:
-        logger.info(f"Fetching incremental data for {fin_obj.ticker} since {last_date}")
-        result = manager.fetch_incremental_data(fin_obj.ticker, last_date)
+        start_date = last_date - timedelta(days=LOOKBACK_DAYS)
+        logger.info(f"Fetching data for {fin_obj.ticker} since {start_date} (last price {last_date})")
+        result = manager.fetch_incremental_data(fin_obj.ticker, start_date)
 
     if not result:
         logger.warning(f"No data fetched for {fin_obj.ticker}")
