@@ -18,23 +18,37 @@ class YahooDataSource(DataSource):
     def _fetch_and_parse(self, ticker: str, **history_kwargs) -> Optional[DataSourceResult]:
         try:
             stock = yf.Ticker(ticker)
-            df = stock.history(**history_kwargs)
+            # auto_adjust=False: "Close" is not adjusted for dividends.
+            # It is still adjusted for splits.
+            df = stock.history(auto_adjust=False, **history_kwargs)
 
             if df.shape[0] == 0:
                 logger.warning(f"No data returned from Yahoo Finance for ticker {ticker}")
                 return None
-            
+
+            # Full split history, not only the fetched window: a split after
+            # the window still affects the prices inside it.
+            splits = [(d.date(), float(ratio)) for d, ratio in stock.splits.items()]
+
             # Extract prices and dividends
             prices = list(df["Close"].items())
             divs = list(df["Dividends"][df["Dividends"] != 0].items())
 
-            # Convert to (date, value) tuples
-            prices = [(i.date(), float(price)) for i, price in prices]
-            dividends = [(i.date(), float(div)) for i, div in divs]
+            # Convert to (date, value) tuples, as traded: Yahoo divides every value
+            # dated before a split by its ratio, so multiply those ratios back.
+            def as_traded(d, value):
+                factor = 1.0
+                for split_date, ratio in splits:
+                    if split_date > d:
+                        factor *= ratio
+                return value * factor
+
+            prices = [(i.date(), as_traded(i.date(), float(price))) for i, price in prices]
+            dividends = [(i.date(), as_traded(i.date(), float(div))) for i, div in divs]
             
             logger.info(f"Successfully fetched {len(prices)} prices and {len(dividends)} dividends for {ticker}")
             
-            return DataSourceResult(prices, dividends, self.get_source_name())
+            return DataSourceResult(prices, dividends, self.get_source_name(), splits=splits)
         
         
         except Exception as e:
