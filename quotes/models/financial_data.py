@@ -4,19 +4,11 @@ FinancialData model - stores time series data (prices, dividends, etc.)
 from django.db import models
 from datetime import date
 
+from quotes.market_data_types import DataOrigin, TimeSeriesField
 from .financial_object import FinancialObject
 
 
 class FinancialData(models.Model):
-
-    class TimeSeriesField(models.TextChoices):
-        NAV = "NAV"
-        Dividends = "Dividends"
-
-    class DataOrigin(models.TextChoices):
-        YF = "Yahoo Finance"
-        PROVIDER = "Provider"
-        FT = "Financial Times"
 
     class Meta:
         ordering = ["-date"]

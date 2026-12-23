@@ -3,7 +3,8 @@ import logging
 from typing import Optional
 from datetime import date, datetime, time
 
-from .base import SourceType, DataSource, DataSourceResult
+from quotes.market_data_types import DataOrigin
+from .base import DataSource, DataSourceResult
 
 logger = logging.getLogger(__name__)
 
@@ -11,8 +12,8 @@ class YahooDataSource(DataSource):
     """
     Yahoo Finance data source implementation.
     """
-    def get_source_name(self) -> str:
-        return SourceType.YAHOO_FINANCE
+    def get_source_name(self) -> DataOrigin:
+        return DataOrigin.YAHOO
     
     def _fetch_and_parse(self, ticker: str, **history_kwargs) -> Optional[DataSourceResult]:
         try:

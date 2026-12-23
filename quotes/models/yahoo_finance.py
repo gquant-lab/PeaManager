@@ -6,6 +6,7 @@ import pandas as pd
 
 from .financial_object import FinancialObject
 from .financial_data import FinancialData
+from quotes.market_data_types import TimeSeriesField
 
 
 class YahooFinanceQuery:
@@ -52,7 +53,7 @@ class YahooFinanceQuery:
         # Query prices
         dfs = [pd.DataFrame(list(
                 FinancialData.objects.filter(
-                      id_object=obj.id, field=FinancialData.TimeSeriesField.Dividends, origin="Yahoo Finance", date__gte=from_date, date__lte=until_date)
+                      id_object=obj.id, field=TimeSeriesField.DIVIDENDS, origin="Yahoo Finance", date__gte=from_date, date__lte=until_date)
                 .values("date", "value"))) for obj in fin_objs]
 
         # ISSUE IS HERE => PUT 0 WHEN NO DIVIDEND WAS PROVIDED
