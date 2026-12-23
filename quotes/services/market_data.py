@@ -33,9 +33,10 @@ def refresh_instrument(fin_obj):
         logger.warning(f"No data fetched for {fin_obj.ticker}")
         return
 
-    # Save prices and dividends to database
+    # Save prices, dividends and splits to database
     _save_rows(fin_obj, "NAV", result.prices, result.source_name)
     _save_rows(fin_obj, "Dividends", result.dividends, result.source_name)
+    _save_rows(fin_obj, "Split", result.splits, result.source_name)
 
 
 def _save_rows(fin_obj, field, rows, origin):

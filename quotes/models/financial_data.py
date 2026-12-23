@@ -31,5 +31,5 @@ class FinancialData(models.Model):
         """
         Get the second most recent date from price dates, in case all values were not updated to the most recent one
         """
-        dates = sorted(FinancialData.objects.values_list("date", flat=True).distinct(), reverse=True)
+        dates = sorted(FinancialData.objects.filter(field="NAV").values_list("date", flat=True).distinct(), reverse=True)
         return dates[1] if len(dates) > 1 else dates[0]

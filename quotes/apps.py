@@ -30,7 +30,7 @@ class QuotesConfig(AppConfig):
             from quotes.utils.date_helpers import prev_business_day
             from datetime import date
 
-            last_stored = FinancialData.objects.order_by('-date').values_list('date', flat=True).first()
+            last_stored = FinancialData.objects.filter(field="NAV").order_by('-date').values_list('date', flat=True).first()
             expected = prev_business_day(date.today())
 
             if last_stored and last_stored >= expected:

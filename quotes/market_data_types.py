@@ -16,3 +16,4 @@ class DataOrigin(models.TextChoices):
 class TimeSeriesField(models.TextChoices):
     NAV = "NAV", "NAV"
     DIVIDENDS = "Dividends", "Dividends"
+    SPLIT = "Split", "Split"  # value = ratio, e.g. 1.1 for a 1-for-10 bonus share issue
