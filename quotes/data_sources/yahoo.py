@@ -66,10 +66,5 @@ class YahooDataSource(DataSource):
             start=datetime.combine(since_date, time.min),
             end=datetime.now()
         )
-        
-        if result:
-            # Filter out the since_date itself
-            result.prices = [(d, v) for d, v in result.prices if d != since_date]
-            result.dividends = [(d, v) for d, v in result.dividends if d != since_date]
-        
+
         return result
