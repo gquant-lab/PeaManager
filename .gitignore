@@ -8,6 +8,9 @@ db.sqlite3
 db.sqlite3-journal
 media
 
+# Database backups
+backups/
+
 # Perso
 TODO.md
 .venv/
