@@ -207,8 +207,6 @@ class Portfolio(models.Model):
 
         if len(all_order_dates) == 0:
             raise Exception("No order data.")
-        
-        latest_price_date = FinancialData.get_price_most_recent_date()
 
         # Add today so that the time series is computed until today
         all_order_dates.append(datetime.today().date())

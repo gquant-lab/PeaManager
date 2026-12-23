@@ -3,16 +3,21 @@
 <!-- Overview Tab - Positions Table -->
 <div class="table-responsive">
     <table class="table table-dark table-hover text-center">
-        <thead>
+        <thead style="font-variant: small-caps; letter-spacing: 0.05em;">
+            <tr style="--bs-table-bg: #343a40;">
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">Instrument</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">Number</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">PRU</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">Amount Paid</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">Current Value</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">+/- Value</th>
+                <th class="text-white py-1 text-center" colspan="3" style="border-left: 2px solid #495057; border-right: 2px solid #495057;">Total Return</th>
+                <th class="text-white py-1" rowspan="2" style="vertical-align: middle;">Weight</th>
+            </tr>
             <tr style="--bs-table-bg: #343a40; border-bottom: 3px solid #495057;">
-                <th class="text-white py-2">Instrument</th>
-                <th class="text-white py-2">Number</th>
-                <th class="text-white py-2">PRU</th>
-                <th class="text-white py-2">Amount Paid</th>
-                <th class="text-white py-2">Current Value</th>
-                <th class="text-white py-2">+/- Value</th>
-                <th class="text-white py-2">YTD Total Return</th>
-                <th class="text-white py-2">Weight</th>
+                <th class="text-white py-1" style="border-left: 2px solid #495057;">ROI</th>
+                <th class="text-white py-1">Asset Inception</th>
+                <th class="text-white py-1" style="border-right: 2px solid #495057;">Asset YTD</th>
             </tr>
         </thead>
         <tbody>
@@ -23,8 +28,10 @@
                 <td>{{ item.PRU }}</td>
                 <td>{{ item.Amount_Paid }}</td>
                 <td style="color: #4facfe; font-weight: 600;">{{ item.Current_Value }}</td>
-                <td style="color: {% if item.Pnl.0 != '-' %}#43e97b{% else %}#fa709a{% endif %}; font-weight: 600;">{{ item.Pnl }}</td>
-                <td style="color: #a770ef; font-weight: 600;">2.5%</td>
+                <td style="color: {% if item.Pnl.0 != '(' %}#43e97b{% else %}#fa709a{% endif %}; font-weight: 600;">{{ item.Pnl }}</td>
+                <td style="color: {% if item.ROI.0 != '(' %}#43e97b{% else %}#fa709a{% endif %}; font-weight: 600; border-left: 2px solid #495057;">{{ item.ROI }}</td>
+                <td style="color: {% if item.TR_Inception and item.TR_Inception.0 != '(' %}#43e97b{% else %}#fa709a{% endif %}; font-weight: 600;">{{ item.TR_Inception|default:"-" }}</td>
+                <td style="color: {% if item.YTD_Total_Return and item.YTD_Total_Return.0 != '(' %}#43e97b{% else %}#fa709a{% endif %}; font-weight: 600; border-right: 2px solid #495057;">{{ item.YTD_Total_Return|default:"-" }}</td>
                 <td>{{ item.Weight }}</td>
             </tr>
             {% endfor %}

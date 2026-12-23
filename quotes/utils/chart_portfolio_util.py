@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 from datetime import datetime
 from typing import Optional
 
-from quotes.models import Portfolio, FinancialData, Order
+from quotes.models import Portfolio, FinancialData, Order, FinancialObject
 from quotes.utils.chart_creation import timeframe_to_limit_date
 
 def performance_overview(id_portfolio):
@@ -12,6 +12,7 @@ def performance_overview(id_portfolio):
     """
     ptf = Portfolio.objects.get(id=id_portfolio)
     latest_date = FinancialData.get_price_most_recent_date()
+    ytd_start = timeframe_to_limit_date("ytd")
 
     df = ptf.inventory_df()
     df["Amount_Paid"] = df["PRU"] * df["Number"]
@@ -32,11 +33,41 @@ def performance_overview(id_portfolio):
     df["Pnl"] = df["Current_Value"] - df["Amount_Paid"]
     df["Weight"] = df["Current_Value"] / df["Current_Value"].sum()
     df["Weight"] = df["Weight"].map('{:,.1%}'.format)
+
+    fin_objs_map = {obj.id: obj for obj in FinancialObject.objects.filter(id__in=df["Id"].tolist())}
+
+    # First order date per instrument for inception TR
+    first_order_dates = {
+        obj_id: Order.objects.filter(portfolio=ptf, id_object_id=obj_id).order_by("date").values_list("date", flat=True).first()
+        for obj_id in df["Id"].tolist()
+    }
+
+    df["YTD_Total_Return"] = [
+        fin_objs_map[id].get_total_return(ytd_start, latest_date)
+        for id in df["Id"].tolist()
+    ]
+    df["TR_Inception"] = [
+        fin_objs_map[id].get_total_return(first_order_dates[id], latest_date)
+        for id in df["Id"].tolist()
+    ]
+    df["ROI"] = df["Pnl"] / df["Amount_Paid"]
+    df["YTD_Total_Return"] = df["YTD_Total_Return"].apply(
+        lambda x: f"({abs(x):.1%})" if x is not None and x < 0 else f"{x:.1%}" if x is not None else None
+    )
+    df["TR_Inception"] = df["TR_Inception"].apply(
+        lambda x: f"({abs(x):.1%})" if x is not None and x < 0 else f"{x:.1%}" if x is not None else None
+    )
+    df["ROI"] = df["ROI"].apply(
+        lambda x: f"({abs(x):.1%})" if x < 0 else f"{x:.1%}"
+    )
     
     del df["Id"]
 
-    numeric_cols = ["PRU", "Amount_Paid", "Current_Value", "Pnl"]
+    numeric_cols = ["PRU", "Amount_Paid", "Current_Value"]
     df[numeric_cols] = df[numeric_cols].map('{:,.2f}'.format)
+    df["Pnl"] = df["Pnl"].apply(
+        lambda x: f"({abs(x):,.2f})" if x < 0 else f"{x:,.2f}"
+    )
 
     return df.to_dict(orient="records")
 
