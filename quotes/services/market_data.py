@@ -33,37 +33,47 @@ def refresh_instrument(fin_obj):
         logger.warning(f"No data fetched for {fin_obj.ticker}")
         return
 
-    # Save prices to database
-    price_data = []
-    for date_val, price_val in result.prices:
-        price_data.append(FinancialData(
-            id_object=fin_obj,
-            date=date_val,
-            field="NAV",
-            value=price_val,
-            origin=result.source_name.value
-        ))
+    # Save prices and dividends to database
+    _save_rows(fin_obj, "NAV", result.prices, result.source_name)
+    _save_rows(fin_obj, "Dividends", result.dividends, result.source_name)
 
-    if price_data:
-        created = FinancialData.objects.bulk_create(price_data, ignore_conflicts=True)
-        logger.info(f"Saved {len(created)} new price records for {fin_obj.ticker} (skipped duplicates)")
 
-    # Save dividends to database
-    div_data = []
-    for date_val, div_val in result.dividends:
-        div_data.append(
-            FinancialData(
-                id_object=fin_obj,
-                date=date_val,
-                field="Dividends",
-                value=div_val,
-                origin=result.source_name.value
-            )
+def _save_rows(fin_obj, field, rows, origin):
+    """
+    Save (date, value) rows for one instrument and one field:
+    - a new date is inserted;
+    - an existing row from the same origin is updated with the new value
+      (picks up corrections made by the source);
+    - an existing row from another origin (Amundi, FT, manual entry...) is never touched.
+    """
+    from quotes.models.financial_data import FinancialData
+
+    if not rows:
+        return
+
+    # Dates in this batch already stored from another origin: leave them as they are.
+    # Only the batch's date range is looked up, not the whole history.
+    protected_dates = set(FinancialData.objects
+                          .filter(id_object=fin_obj, field=field, date__gte=min(d for d, _ in rows))
+                          .exclude(origin=origin)
+                          .values_list("date", flat=True))
+
+    data = [
+        FinancialData(id_object=fin_obj, date=date_val, field=field, value=value, origin=origin)
+        for date_val, value in rows
+        if date_val not in protected_dates
+    ]
+
+    if data:
+        # One statement: insert new dates, replace the value of existing ones
+        FinancialData.objects.bulk_create(
+            data,
+            update_conflicts=True,
+            unique_fields=["id_object", "date", "field"],
+            update_fields=["value"],
         )
-
-    if div_data:
-        created = FinancialData.objects.bulk_create(div_data, ignore_conflicts=True)
-        logger.info(f"Saved {len(created)} new dividend records for {fin_obj.ticker} (skipped duplicates)")
+    logger.info(f"Saved {len(data)} {field} records for {fin_obj.ticker} (new or updated), "
+                f"{len(rows) - len(data)} kept from another source")
 
 
 def refresh_all(fin_objs):
