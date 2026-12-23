@@ -26,6 +26,7 @@ class QuotesConfig(AppConfig):
         time.sleep(3)  # Give Django a moment to finish starting up
         try:
             from quotes.models import FinancialObject, FinancialData
+            from quotes.services.market_data import refresh_all
             from quotes.utils.date_helpers import prev_business_day
             from datetime import date
 
@@ -38,8 +39,7 @@ class QuotesConfig(AppConfig):
 
             fin_objs = FinancialObject.objects.all()
             logger.info(f"[auto-update] Starting data refresh for {fin_objs.count()} instruments (last stored: {last_stored})...")
-            for fin_obj in fin_objs:
-                fin_obj.update_nav_and_divs()
+            refresh_all(fin_objs)
             logger.info("[auto-update] Data refresh complete.")
         except Exception:
             logger.exception("[auto-update] Data refresh failed.")

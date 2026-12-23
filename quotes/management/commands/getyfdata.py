@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
-from quotes.models import FinancialObject, FinancialData, Portfolio
+from quotes.models import FinancialObject
+from quotes.services.market_data import refresh_instrument
 
 class Command(BaseCommand):
     help="Download from YF api all necessary data to get portfolio time series"
@@ -12,4 +13,4 @@ class Command(BaseCommand):
         # Step 2: is first time or not?
         for fin_obj in fin_objs:
             print(fin_obj.name)
-            fin_obj.update_nav_and_divs()
+            refresh_instrument(fin_obj)
