@@ -226,6 +226,7 @@ class Portfolio(models.Model):
 
             start = all_order_dates[i-1]
             inventory = self.get_inventory(start)
+            fin_objs = inventory.fin_objs
             prices_df = YahooFinanceQuery.get_prices_from_inventory(fin_objs = inventory.fin_objs,
                                                                  from_date = start,
                                                                  until_date = order_date)
@@ -239,7 +240,16 @@ class Portfolio(models.Model):
             
             # Remove rows with NA, compute returns and remove first NA row
             prices_without_na = prices_df.dropna(axis=0, how="any")
-            rets = prices_without_na.pct_change()[1:]
+            # On a split day the price drops by the ratio (-9.1% for 1 bonus share per 10)
+            # but the holder loses nothing: divide earlier prices by the ratio
+            # so that day's return is the real one. Values below keep traded prices.
+            adjusted = prices_without_na.copy()
+            for obj in fin_objs:
+                splits = FinancialData.objects.filter(id_object=obj, field="Split",
+                                                      date__gt=start, date__lte=order_date)
+                for split_date, ratio in splits.values_list("date", "value"):
+                    adjusted.loc[adjusted.index < split_date, obj.name] /= ratio
+            rets = adjusted.pct_change()[1:]
 
             # EUR amount in each stock is stock_price x nb_stock
             # Dimensions: (n_stocks, 1) = (n_dates -1, n_stocks) x (1, n_stocks)

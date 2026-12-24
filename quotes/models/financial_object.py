@@ -37,6 +37,20 @@ class FinancialObject(models.Model):
                 .values_list("date", flat=True)
                 .first())
 
+    def get_split_factor(self, after: date, until: date) -> float:
+        """
+        Product of the split ratios dated after `after` and up to `until`.
+        E.g. 1.1 for one 1-for-10 bonus share issue: a price from before it,
+        divided by 1.1, is comparable with prices after it.
+        """
+        from .financial_data import FinancialData
+
+        factor = 1.0
+        for ratio in FinancialData.objects.filter(id_object=self, field="Split", date__gt=after,
+                                                  date__lte=until).values_list("value", flat=True):
+            factor *= ratio
+        return factor
+
     def get_price_return(self, start_date: date, end_date: date | None = None) -> float | None:
         """
         Get Price Return between 2 dates
@@ -46,22 +60,24 @@ class FinancialObject(models.Model):
         if end_date is None:
             end_date = datetime.today().date()
 
-        ini_nav = FinancialData.objects.filter(
-            id_object=self, 
-            date__gte=start_date, 
-            field="NAV", 
-            origin="Yahoo Finance").order_by("date").values_list("value", flat=True).first()
-        
-        end_nav = FinancialData.objects.filter(
-            id_object=self, 
-            date__lte=end_date, 
-            field="NAV", 
-            origin="Yahoo Finance").order_by("-date").values_list("value", flat=True).first()
+        ini = FinancialData.objects.filter(
+            id_object=self,
+            date__gte=start_date,
+            field="NAV",
+            origin="Yahoo Finance").order_by("date").values_list("date", "value").first()
 
-        if ini_nav is None or end_nav is None:
+        end = FinancialData.objects.filter(
+            id_object=self,
+            date__lte=end_date,
+            field="NAV",
+            origin="Yahoo Finance").order_by("-date").values_list("date", "value").first()
+
+        if ini is None or end is None:
             return None
-        
-        return end_nav / ini_nav -1
+
+        (ini_date, ini_nav), (end_date, end_nav) = ini, end
+        # A split in between lowers the price but not the holder's wealth
+        return end_nav * self.get_split_factor(ini_date, end_date) / ini_nav - 1
     
     def get_div_return(self, start_date: date, end_date: date | None = None) -> float | None:
         """
