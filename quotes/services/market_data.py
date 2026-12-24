@@ -4,6 +4,8 @@ Keeps market data (prices, dividends) in the database up to date.
 import logging
 from datetime import timedelta
 
+from django.db import transaction
+
 logger = logging.getLogger(__name__)
 
 # Each refresh re-reads this many days before the last stored price, to pick up
@@ -11,9 +13,10 @@ logger = logging.getLogger(__name__)
 LOOKBACK_DAYS = 30
 
 
-def refresh_instrument(fin_obj):
+def refresh_instrument(fin_obj, full=False):
     """
-    Updates time series
+    Updates time series.
+    full=True: re-read the whole Yahoo history and rewrite it (one-off correction).
     """
     from quotes.models.financial_data import FinancialData
     from quotes.data_sources.manager import DataSourceManager
@@ -21,7 +24,7 @@ def refresh_instrument(fin_obj):
     manager = DataSourceManager()
     last_date = fin_obj.get_latest_available_nav()
 
-    if last_date is None:
+    if full or last_date is None:
         logger.info(f"Fetching historical data for {fin_obj.ticker}")
         result = manager.fetch_historical_data(fin_obj.ticker)
     else:
@@ -33,10 +36,18 @@ def refresh_instrument(fin_obj):
         logger.warning(f"No data fetched for {fin_obj.ticker}")
         return
 
-    # Save prices, dividends and splits to database
-    _save_rows(fin_obj, "NAV", result.prices, result.source_name)
-    _save_rows(fin_obj, "Dividends", result.dividends, result.source_name)
-    _save_rows(fin_obj, "Split", result.splits, result.source_name)
+    # All or nothing: if saving fails, the instrument's rows stay as they were
+    with transaction.atomic():
+        if full:
+            # Dividends and splits Yahoo no longer has (e.g. BNP 2020, cancelled) must go:
+            # delete this source's ones, the full re-read below writes them back.
+            # Prices are not deleted: every date Yahoo has is overwritten anyway,
+            # and the few it dropped (TRV.PA 2022) are kept.
+            FinancialData.objects.filter(id_object=fin_obj, origin=result.source_name,
+                                         field__in=["Dividends", "Split"]).delete()
+        _save_rows(fin_obj, "NAV", result.prices, result.source_name)
+        _save_rows(fin_obj, "Dividends", result.dividends, result.source_name)
+        _save_rows(fin_obj, "Split", result.splits, result.source_name)
 
 
 def _save_rows(fin_obj, field, rows, origin):
